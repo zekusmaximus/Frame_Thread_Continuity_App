@@ -14,10 +14,10 @@ The Frame-Thread Continuity Engine is a Next.js web application designed to anal
 - **Downloadable Outputs**: Provides CSV, Markdown, and HTML deliverables.
 
 ## Architectural Decisions
-- **Framework**: Next.js 15 with React 19 for server-side rendering and modern React features.
+- **Framework**: Next.js 14 with React 18 for stable production performance.
 - **Language**: TypeScript for type safety.
-- **Styling**: Tailwind CSS v4 for utility-first styling.
-- **Package Manager**: Bun for fast installs and runs.
+- **Styling**: Tailwind CSS v3 for utility-first styling.
+- **Package Manager**: npm for dependency management.
 - **Processing**: Client-side JavaScript for analysis, no backend required.
 - **Components**: Modular React components for inputs, processing, and outputs.
 - **Data Handling**: JSON parsing for metadata, regex and string processing for manuscript analysis.

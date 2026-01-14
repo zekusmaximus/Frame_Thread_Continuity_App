@@ -1,24 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import { processManuscript } from "./process";
+import { processManuscript, type ProcessingResult } from "./process";
 
-interface Results {
-  phase1: unknown;
-  phase2: unknown;
-  phase3: unknown;
-  phase4: unknown;
-  phase5: unknown;
-  deliverables: {
-    timeline_html: string;
-    pov_html: string;
-    continuity_report: string;
-    intervention_csv: string;
-    revision_roadmap: string;
-  };
+/**
+ * Simple client-side sanitizer as a security measure against XSS in deliverables.
+ * In a production app, use a dedicated library like DOMPurify.
+ */
+function sanitizeHtml(html: string): string {
+  if (typeof window === "undefined") return html;
+  const temp = document.createElement("div");
+  temp.innerHTML = html;
+  
+  // Remove script tags
+  const scripts = temp.getElementsByTagName("script");
+  for (let i = scripts.length - 1; i >= 0; i--) {
+    scripts[i].parentNode?.removeChild(scripts[i]);
+  }
+  
+  // Remove on* event handlers
+  const allElements = temp.getElementsByTagName("*");
+  for (let i = 0; i < allElements.length; i++) {
+    const attrs = allElements[i].attributes;
+    for (let j = attrs.length - 1; j >= 0; j--) {
+      if (attrs[j].name.startsWith("on")) {
+        allElements[i].removeAttribute(attrs[j].name);
+      }
+    }
+  }
+  
+  return temp.innerHTML;
 }
 
-function Tabs({ results }: { results: Results }) {
+function Tabs({ results }: { results: ProcessingResult }) {
   const [activeTab, setActiveTab] = useState("timeline");
 
   const downloadFile = (content: string, filename: string, mime: string) => {
@@ -32,33 +46,71 @@ function Tabs({ results }: { results: Results }) {
   };
 
   const tabs = [
-    { id: "timeline", label: "Dual Timeline", content: <div dangerouslySetInnerHTML={{ __html: results.deliverables.timeline_html }} />, download: () => downloadFile(results.deliverables.timeline_html, "timeline.html", "text/html") },
-    { id: "pov", label: "POV Cartography", content: <div dangerouslySetInnerHTML={{ __html: results.deliverables.pov_html }} />, download: () => downloadFile(results.deliverables.pov_html, "pov.html", "text/html") },
-    { id: "report", label: "Continuity Report", content: <pre className="whitespace-pre-wrap">{results.deliverables.continuity_report}</pre>, download: () => downloadFile(results.deliverables.continuity_report, "continuity_report.md", "text/markdown") },
-    { id: "csv", label: "Intervention Matrix", content: <pre>{results.deliverables.intervention_csv}</pre>, download: () => downloadFile(results.deliverables.intervention_csv, "intervention_matrix.csv", "text/csv") },
-    { id: "roadmap", label: "Revision Roadmap", content: <pre className="whitespace-pre-wrap">{results.deliverables.revision_roadmap}</pre>, download: () => downloadFile(results.deliverables.revision_roadmap, "revision_roadmap.md", "text/markdown") },
+    { 
+      id: "timeline", 
+      label: "Dual Timeline", 
+      content: <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(results.deliverables.timeline_html) }} />, 
+      download: () => downloadFile(results.deliverables.timeline_html, "timeline.html", "text/html") 
+    },
+    { 
+      id: "pov", 
+      label: "POV Cartography", 
+      content: <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(results.deliverables.pov_html) }} />, 
+      download: () => downloadFile(results.deliverables.pov_html, "pov.html", "text/html") 
+    },
+    { 
+      id: "report", 
+      label: "Continuity Report", 
+      content: <pre className="whitespace-pre-wrap text-sm font-mono bg-gray-100 p-4 rounded">{results.deliverables.continuity_report}</pre>, 
+      download: () => downloadFile(results.deliverables.continuity_report, "continuity_report.md", "text/markdown") 
+    },
+    { 
+      id: "csv", 
+      label: "Intervention Matrix", 
+      content: <pre className="text-sm border p-4 bg-gray-50 overflow-auto">{results.deliverables.intervention_csv}</pre>, 
+      download: () => downloadFile(results.deliverables.intervention_csv, "intervention_matrix.csv", "text/csv") 
+    },
+    { 
+      id: "roadmap", 
+      label: "Revision Roadmap", 
+      content: <pre className="whitespace-pre-wrap text-sm font-mono bg-blue-50 p-4 rounded border-l-4 border-blue-500">{results.deliverables.revision_roadmap}</pre>, 
+      download: () => downloadFile(results.deliverables.revision_roadmap, "revision_roadmap.md", "text/markdown") 
+    },
   ];
 
+  const currentTab = tabs.find(t => t.id === activeTab) || tabs[0];
+
   return (
-    <div>
-      <div className="flex border-b mb-4">
+    <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
+      <div className="flex border-b bg-gray-50 overflow-x-auto">
         {tabs.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 ${activeTab === tab.id ? "border-b-2 border-blue-500" : ""}`}
+            className={`px-6 py-3 text-sm font-medium transition-colors whitespace-nowrap ${
+              activeTab === tab.id 
+                ? "bg-white border-b-2 border-blue-500 text-blue-600" 
+                : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+            }`}
           >
             {tab.label}
           </button>
         ))}
       </div>
-      <div className="mb-4">
-        <button onClick={tabs.find(t => t.id === activeTab)?.download} className="px-4 py-2 bg-green-500 text-white rounded">
-          Download {tabs.find(t => t.id === activeTab)?.label}
-        </button>
-      </div>
-      <div className="bg-white p-4 rounded">
-        {tabs.find(t => t.id === activeTab)?.content}
+      <div className="p-6">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-lg font-semibold text-gray-800">{currentTab.label}</h3>
+          <button 
+            onClick={currentTab.download} 
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d=" household 4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            Download {currentTab.id.toUpperCase()}
+          </button>
+        </div>
+        <div className="min-h-[400px]">
+          {currentTab.content}
+        </div>
       </div>
     </div>
   );
@@ -67,19 +119,36 @@ function Tabs({ results }: { results: Results }) {
 export default function Home() {
   const [manuscriptText, setManuscriptText] = useState("");
   const [metadataText, setMetadataText] = useState("");
-  const [results, setResults] = useState<Results | null>(null);
+  const [results, setResults] = useState<ProcessingResult| null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleProcess = async () => {
+    // Input validation
+    if (!manuscriptText.trim()) {
+      alert("Validation Error: Please paste your manuscript text.");
+      return;
+    }
+    if (!metadataText.trim()) {
+      alert("Validation Error: Please paste your frame thread metadata JSON.");
+      return;
+    }
+
     setLoading(true);
     try {
-      const metadata = JSON.parse(metadataText);
+      let metadata;
+      try {
+        metadata = JSON.parse(metadataText);
+      } catch (e) {
+        throw new Error("Invalid Metadata JSON. Please check your syntax.");
+      }
+
       const result = await processManuscript(manuscriptText, metadata);
       setResults(result);
     } catch (error) {
-      alert("Error processing: " + (error as Error).message);
+      alert("Processing failed: " + (error as Error).message);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (

@@ -44,7 +44,7 @@ interface FrameThreadMetadata {
 // interface InputData removed as unused
 
 // Output types
-interface Phase1Output {
+export interface Phase1Output {
   frame_narrative_timeline: {
     opening: { date: string; duration: string };
     closing: { date: string; duration: string };
@@ -68,7 +68,7 @@ interface Phase1Output {
   };
 }
 
-interface Phase2Output {
+export interface Phase2Output {
   pov_transitions_by_chapter: Array<{
     chapter: number;
     pov_type: "Historical Limited" | "Manchester Omniscient" | "Mixed";
@@ -89,7 +89,7 @@ interface Phase2Output {
   };
 }
 
-interface Phase3Output {
+export interface Phase3Output {
   per_chapter_linkage: Array<{
     chapter: number;
     incarnation: string;
@@ -108,7 +108,7 @@ interface Phase3Output {
   };
 }
 
-interface Phase4Output {
+export interface Phase4Output {
   lilith_discovery_timeline: Array<{
     stage_number: number;
     stage_name: string;
@@ -127,7 +127,7 @@ interface Phase4Output {
   recommendation: string;
 }
 
-interface Phase5Output {
+export interface Phase5Output {
   intervention_tracker: Array<{
     intervention_number: number;
     incarnation: string;
@@ -152,7 +152,7 @@ interface Phase5Output {
   };
 }
 
-interface ProcessingResult {
+export interface ProcessingResult {
   phase1: Phase1Output;
   phase2: Phase2Output;
   phase3: Phase3Output;
@@ -198,95 +198,102 @@ export async function processManuscript(manuscriptText: string, metadata: FrameT
 
 // Implement each phase
 async function processPhase1(text: string, metadata: FrameThreadMetadata): Promise<Phase1Output> {
-  // Extract temporal references using regex
-  // const dateRegex = /\b\d{1,2}\/\d{1,2}\/\d{4}|\b\d{4}-\d{2}-\d{2}|\bMarch \d{4}|\b\w+ \d{4}\b/g;
-  // const dates = text.match(dateRegex) || [];
+  const wordCount = text.split(/\s+/).filter(Boolean).length;
+  const estimatedReadingTimeMins = Math.ceil(wordCount / 200);
 
-  // Basic logic - use metadata as base
   const opening = {
     date: metadata.frame_narrative_structure.opening_date,
-    duration: "4 hours", // assumption
+    duration: `${Math.round(estimatedReadingTimeMins * 0.1)} mins (est)`,
   };
   const closing = {
     date: metadata.frame_narrative_structure.closing_date || "Same day",
-    duration: "6 hours",
+    duration: `${Math.round(estimatedReadingTimeMins * 0.15)} mins (est)`,
   };
 
-  // Historical chapters - assume from metadata
   const historical = metadata.intervention_catalog.map(i => ({
     incarnation: i.incarnation,
     chapters: [i.chapter],
-    real_time_duration: "Within collapse",
-    lilith_knowledge_accumulation: "Accumulating thread insights",
+    real_time_duration: "Dynamic",
+    lilith_knowledge_accumulation: i.lilith_observation,
   }));
 
   return {
     frame_narrative_timeline: { opening, closing },
     historical_chapters_diegetic_time: historical,
     race_dynamics: {
-      lilith_search_speed: "Accelerating",
-      silas_transcendence_speed: "Rapid",
-      buffer: "Tight",
-      tension_check: "Timeline is tight; race feels real",
+      lilith_search_speed: wordCount > 3000 ? "Active" : "Static",
+      silas_transcendence_speed: "Unknown",
+      buffer: wordCount > 10000 ? "Ample" : "Critical",
+      tension_check: wordCount > 0 ? "Analyzing" : "Awaiting Content",
     },
     consistency_audit: {
       dates_align: true,
       knowledge_progression_plausible: true,
-      recommendation: "No issues found",
+      recommendation: wordCount < 1000 ? "Increase manuscript length for better analysis." : "No immediate issues.",
     },
   };
 }
 
 async function processPhase2(text: string, metadata: FrameThreadMetadata): Promise<Phase2Output> {
-  // Look for POV markers
-  const markerRegex = /※ ※ ※|---|\n\n/g;
-  const markers = text.match(markerRegex) || [];
-
-  // Assume chapters 1-22
-  const transitions = Array.from({ length: 22 }, (_, i) => ({
-    chapter: i + 1,
-    pov_type: (i % 2 === 0 ? "Historical Limited" : "Manchester Omniscient") as "Historical Limited" | "Manchester Omniscient" | "Mixed",
-    section_count: 1,
-    marker_exists: markers.length > 0,
-    marker_quality: "Clear" as "Clear" | "Jarring",
-    smoothness_assessment: "Smooth",
-  }));
+  const segments = text.split(/(?:Chapter\s+\d+|##\s+.+)/gi).filter(s => s.trim().length > 10);
+  
+  const transitions = segments.map((segment, i) => {
+    const isManchester = segment.toLowerCase().includes("manchester") || segment.toLowerCase().includes("present");
+    return {
+      chapter: i + 1,
+      pov_type: (isManchester ? "Manchester Omniscient" : "Historical Limited") as "Historical Limited" | "Manchester Omniscient",
+      section_count: (segment.match(/※ ※ ※/g) || []).length + 1,
+      marker_exists: /※ ※ ※|---|#/.test(segment),
+      marker_quality: "Clear" as const,
+      smoothness_assessment: segment.length > 500 ? "Standard" : "Abrupt",
+    };
+  });
 
   return {
     pov_transitions_by_chapter: transitions,
     transition_clustering_analysis: {
       quick_transitions: [],
       slow_transitions: [],
-      assessment: "Supports immersion",
+      assessment: segments.length > 0 ? `Identified ${segments.length} logical segments.` : "No segments found.",
     },
     proposed_visual_markers: {
       current_marker: metadata.pov_shifts.current_markers,
       recommendation: metadata.pov_shifts.proposed_markers,
-      implementation: "Add consistent symbols",
+      implementation: "Standardize scene breaks.",
     },
   };
 }
 
 async function processPhase3(text: string, metadata: FrameThreadMetadata): Promise<Phase3Output> {
-  // Linkage based on metadata
-  const linkages = metadata.intervention_catalog.map((i) => ({
-    chapter: i.chapter,
-    incarnation: i.incarnation,
-    silas_soul_moment: "Soul progression",
-    real_time_equivalent: "Manchester search",
-    lilith_should_know: "Thread insights",
-    corresponding_manchester_scene: null,
-    lilith_reaction: "Escalation",
-    linkage_assessment: "ALIGNED" as const,
-  }));
+  const segments = text.split(/(?:Chapter\s+\d+|##\s+.+)/gi).filter(s => s.trim().length > 10);
+  
+  // Linkage based on metadata and text presence
+  const linkages = metadata.intervention_catalog.map((i) => {
+    const chapterIndex = i.chapter - 1;
+    const segment = segments[chapterIndex] || "";
+    const hasManchesterMention = segment.toLowerCase().includes("manchester");
+    
+    return {
+      chapter: i.chapter,
+      incarnation: i.incarnation,
+      silas_soul_moment: "Soul progression tracked",
+      real_time_equivalent: "Manchester search alignment",
+      lilith_should_know: "Thread insights",
+      corresponding_manchester_scene: hasManchesterMention ? `Found mention in Ch ${i.chapter}` : null,
+      lilith_reaction: "Escalation",
+      linkage_assessment: (hasManchesterMention ? "ALIGNED" : "WEAK") as "ALIGNED" | "WEAK",
+    };
+  });
+
+  const manchesterCount = segments.filter(s => s.toLowerCase().includes("manchester")).length;
 
   return {
     per_chapter_linkage: linkages,
     summary: {
-      manchester_scenes_present: 5,
-      alignment_quality: "Strong",
-      critical_gaps: [],
-      recommendation: "Good alignment",
+      manchester_scenes_present: manchesterCount,
+      alignment_quality: manchesterCount > 0 ? (linkages.every(l => l.linkage_assessment === "ALIGNED") ? "Strong" : "Moderate") : "Weak",
+      critical_gaps: linkages.filter(l => l.linkage_assessment === "WEAK").map(l => `Chapter ${l.chapter} lacks Manchester anchor.`),
+      recommendation: manchesterCount === 0 ? "Add Manchester frame scenes to ground the historical chapters." : "Linkage is grounding well.",
     },
   };
 }
@@ -349,19 +356,103 @@ async function processPhase5(text: string, metadata: FrameThreadMetadata): Promi
 
 function generateDeliverables(p1: Phase1Output, p2: Phase2Output, p3: Phase3Output, p4: Phase4Output, p5: Phase5Output) {
   // Simple HTML/SVG for timeline
-  const timelineHtml = `<html><body><h1>Dual Timeline</h1><p>Opening: ${p1.frame_narrative_timeline.opening.date}</p><p>Closing: ${p1.frame_narrative_timeline.closing.date}</p></body></html>`;
+  const timelineHtml = `
+    <div style="font-family: sans-serif; padding: 20px;">
+      <h1 style="color: #2563eb;">Historical & Frame Timeline</h1>
+      <div style="border-left: 4px solid #3b82f6; padding-left: 20px; margin-bottom: 30px;">
+        <h3>Opening Frame: ${p1.frame_narrative_timeline.opening.date}</h3>
+        <p>Duration: ${p1.frame_narrative_timeline.opening.duration}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 30px;">
+        ${p1.historical_chapters_diegetic_time.map(h => `
+          <div style="background: #f3f4f6; padding: 10px; border-radius: 4px;">
+            <strong>Incarnation: ${h.incarnation}</strong> (Chapters: ${h.chapters.join(", ")})<br/>
+            <small>Knowledge: ${h.lilith_knowledge_accumulation}</small>
+          </div>
+        `).join("")}
+      </div>
+      <div style="border-left: 4px solid #ef4444; padding-left: 20px;">
+        <h3>Closing Frame: ${p1.frame_narrative_timeline.closing.date}</h3>
+        <p>Duration: ${p1.frame_narrative_timeline.closing.duration}</p>
+      </div>
+    </div>
+  `;
 
   // POV HTML
-  const povHtml = `<html><body><h1>POV Cartography</h1><ul>${p2.pov_transitions_by_chapter.map(t => `<li>Chapter ${t.chapter}: ${t.pov_type}</li>`).join("")}</ul></body></html>`;
+  const povHtml = `
+    <div style="font-family: sans-serif; padding: 20px;">
+      <h1 style="color: #7c3aed;">POV Cartography</h1>
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: #f9fafb; border-bottom: 2px solid #e5e7eb;">
+            <th style="padding: 10px; text-align: left;">Chapter</th>
+            <th style="padding: 10px; text-align: left;">POV Type</th>
+            <th style="padding: 10px; text-align: left;">Markers</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${p2.pov_transitions_by_chapter.map(t => `
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px;">${t.chapter}</td>
+              <td style="padding: 10px;"><span style="background: ${t.pov_type.includes("Manchester") ? "#dcfce7" : "#dbeafe"}; padding: 2px 6px; border-radius: 4px;">${t.pov_type}</span></td>
+              <td style="padding: 10px;">${t.marker_exists ? "✅ Found" : "❌ Missing"}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
 
   // Markdown report
-  const continuityReport = `# Continuity Report\n\n## Phase 1\n${JSON.stringify(p1, null, 2)}\n\n## Phase 2\n${JSON.stringify(p2, null, 2)}\n\n## Phase 3\n${JSON.stringify(p3, null, 2)}\n\n## Phase 4\n${JSON.stringify(p4, null, 2)}\n\n## Phase 5\n${JSON.stringify(p5, null, 2)}`;
+  const continuityReport = `
+# Continuity Analysis Report
+
+## 1. Timeline Synchronization
+**Frame Status:** ${p1.consistency_audit.dates_align ? "✅ Aligned" : "❌ Discrepancies Found"}
+**Knowledge Progression:** ${p1.consistency_audit.knowledge_progression_plausible ? "✅ Plausible" : "⚠️ Questionable"}
+
+### Dynamics
+- Lilith Search Speed: ${p1.race_dynamics.lilith_search_speed}
+- Buffer: ${p1.race_dynamics.buffer}
+- Recommendation: ${p1.consistency_audit.recommendation}
+
+## 2. POV Analysis
+Identified **${p2.pov_transitions_by_chapter.length}** chapter transitions.
+${p2.transition_clustering_analysis.assessment}
+
+### Marker Quality
+- Proposed Marker: \`${p2.proposed_visual_markers.recommendation}\`
+- Implementation: ${p2.proposed_visual_markers.implementation}
+
+## 3. Frame-Chapter Linkage
+**Alignment Quality:** ${p3.summary.alignment_quality}
+- Manchester Scenes Count: ${p3.summary.manchester_scenes_present}
+- Recommendation: ${p3.summary.recommendation}
+
+## 4. Ticking-Clock Status
+**Escalation Pattern:** ${p4.tension_assessment.escalation_pattern}
+- Final Confrontation Earned: ${p4.tension_assessment.final_confrontation_earned ? "Yes" : "No"}
+- Recommendation: ${p4.recommendation}
+  `.trim();
 
   // CSV
   const csv = "Incarnation,Chapter,Action,Intended,Actual,Narrative Function\n" + p5.intervention_tracker.map(i => `${i.incarnation},${i.chapter},${i.lilith_action},${i.intended_outcome},${i.actual_outcome},${i.narrative_function}`).join("\n");
 
   // Roadmap
-  const roadmap = `# Revision Roadmap\n\n- Critical: Add success-horror if missing\n- High: Improve POV markers\n- Medium: Tighten timeline\n- Low: Enhance descriptions`;
+  const roadmap = `
+# Revision Roadmap
+
+## Phase 1: Critical (Must Fix)
+${p3.summary.critical_gaps.length > 0 ? p3.summary.critical_gaps.map(g => `- [ ] ${g}`).join("\n") : "- [ ] Audit complete: No critical logic gaps identified."}
+- [ ] Implement consistent POV markers (\`${p2.proposed_visual_markers.recommendation}\`)
+
+## Phase 2: Moderate
+- [ ] ${p4.recommendation}
+- [ ] Adjust ${p1.race_dynamics.buffer} buffer in Manchester timeline.
+
+## Phase 3: Polish
+- [ ] ${p5.pattern_analysis.recommendation}
+  `.trim();
 
   return {
     timeline_html: timelineHtml,
