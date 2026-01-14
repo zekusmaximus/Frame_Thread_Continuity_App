@@ -1,39 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { processManuscript, type ProcessingResult } from "./process";
-
-/**
- * Simple client-side sanitizer as a security measure against XSS in deliverables.
- * In a production app, use a dedicated library like DOMPurify.
- */
+import { useMemo, useState } from "react";
+import DOMPurify from "dompurify";
+import { frameThreadMetadataSchema, processManuscript, type ProcessingResult } from "./process";
 function sanitizeHtml(html: string): string {
   if (typeof window === "undefined") return html;
-  const temp = document.createElement("div");
-  temp.innerHTML = html;
-  
-  // Remove script tags
-  const scripts = temp.getElementsByTagName("script");
-  for (let i = scripts.length - 1; i >= 0; i--) {
-    scripts[i].parentNode?.removeChild(scripts[i]);
-  }
-  
-  // Remove on* event handlers
-  const allElements = temp.getElementsByTagName("*");
-  for (let i = 0; i < allElements.length; i++) {
-    const attrs = allElements[i].attributes;
-    for (let j = attrs.length - 1; j >= 0; j--) {
-      if (attrs[j].name.startsWith("on")) {
-        allElements[i].removeAttribute(attrs[j].name);
-      }
-    }
-  }
-  
-  return temp.innerHTML;
+  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
 }
 
 function Tabs({ results }: { results: ProcessingResult }) {
   const [activeTab, setActiveTab] = useState("timeline");
+  const safeTimelineHtml = useMemo(() => sanitizeHtml(results.deliverables.timeline_html), [results.deliverables.timeline_html]);
+  const safePovHtml = useMemo(() => sanitizeHtml(results.deliverables.pov_html), [results.deliverables.pov_html]);
 
   const downloadFile = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
@@ -49,14 +27,14 @@ function Tabs({ results }: { results: ProcessingResult }) {
     { 
       id: "timeline", 
       label: "Dual Timeline", 
-      content: <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(results.deliverables.timeline_html) }} />, 
-      download: () => downloadFile(results.deliverables.timeline_html, "timeline.html", "text/html") 
+      content: <div dangerouslySetInnerHTML={{ __html: safeTimelineHtml }} />, 
+      download: () => downloadFile(safeTimelineHtml, "timeline.html", "text/html") 
     },
     { 
       id: "pov", 
       label: "POV Cartography", 
-      content: <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(results.deliverables.pov_html) }} />, 
-      download: () => downloadFile(results.deliverables.pov_html, "pov.html", "text/html") 
+      content: <div dangerouslySetInnerHTML={{ __html: safePovHtml }} />, 
+      download: () => downloadFile(safePovHtml, "pov.html", "text/html") 
     },
     { 
       id: "report", 
@@ -104,7 +82,7 @@ function Tabs({ results }: { results: ProcessingResult }) {
             onClick={currentTab.download} 
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d=" household 4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
             Download {currentTab.id.toUpperCase()}
           </button>
         </div>
@@ -136,11 +114,19 @@ export default function Home() {
     setLoading(true);
     try {
       let metadata;
+      let parsedJson;
       try {
-        metadata = JSON.parse(metadataText);
+        parsedJson = JSON.parse(metadataText);
       } catch (e) {
         throw new Error("Invalid Metadata JSON. Please check your syntax.");
       }
+
+      const parsedMetadata = frameThreadMetadataSchema.safeParse(parsedJson);
+      if (!parsedMetadata.success) {
+        const issue = parsedMetadata.error.issues[0];
+        throw new Error(`Invalid metadata: ${issue.path.join(".")} ${issue.message}`.trim());
+      }
+      metadata = parsedMetadata.data;
 
       const result = await processManuscript(manuscriptText, metadata);
       setResults(result);
@@ -215,7 +201,7 @@ export default function Home() {
               pov_shifts: {
                 pattern: "Manchester scenes clustered at chapter breaks",
                 current_markers: "Line breaks only",
-                proposed_markers: "※ ※ ※"
+                proposed_markers: "*** *** ***"
               }
             }, null, 2));
           }}

@@ -1,47 +1,48 @@
-// Types based on input schema
-interface FrameNarrativeStructure {
-  opening_frame: string;
-  opening_date: string;
-  historical_chapters_occur: string;
-  closing_frame: string;
-  closing_date?: string;
-}
+import { z } from "zod";
 
-interface LilithTimelineItem {
-  chapter: number;
-  lilith_state: string;
-  action: string;
-  knowledge: string;
-  escalation_trigger?: string;
-}
+const frameNarrativeStructureSchema = z.object({
+  opening_frame: z.string().min(1),
+  opening_date: z.string().min(1),
+  historical_chapters_occur: z.string().min(1),
+  closing_frame: z.string().min(1),
+  closing_date: z.string().min(1).optional(),
+});
 
-interface LilithArc {
-  motivation: string;
-  timeline: LilithTimelineItem[];
-}
+const lilithTimelineItemSchema = z.object({
+  chapter: z.number().int().positive(),
+  lilith_state: z.string().min(1),
+  action: z.string().min(1),
+  knowledge: z.string().min(1),
+  escalation_trigger: z.string().min(1).optional(),
+});
 
-interface Intervention {
-  incarnation: string;
-  chapter: number;
-  action: string;
-  outcome: "BACKFIRE" | "PARTIAL SUCCESS" | "SUCCESS" | "THWARTED" | "SUCCESS-HORROR";
-  lilith_observation: string;
-}
+const lilithArcSchema = z.object({
+  motivation: z.string().min(1),
+  timeline: z.array(lilithTimelineItemSchema),
+});
 
-interface POVShifts {
-  pattern: string;
-  current_markers: string;
-  proposed_markers: string;
-}
+const interventionSchema = z.object({
+  incarnation: z.string().min(1),
+  chapter: z.number().int().positive(),
+  action: z.string().min(1),
+  outcome: z.enum(["BACKFIRE", "PARTIAL SUCCESS", "SUCCESS", "THWARTED", "SUCCESS-HORROR"]),
+  lilith_observation: z.string().min(1),
+});
 
-interface FrameThreadMetadata {
-  frame_narrative_structure: FrameNarrativeStructure;
-  lilith_arc: LilithArc;
-  intervention_catalog: Intervention[];
-  pov_shifts: POVShifts;
-}
+const povShiftsSchema = z.object({
+  pattern: z.string().min(1),
+  current_markers: z.string().min(1),
+  proposed_markers: z.string().min(1),
+});
 
-// interface InputData removed as unused
+export const frameThreadMetadataSchema = z.object({
+  frame_narrative_structure: frameNarrativeStructureSchema,
+  lilith_arc: lilithArcSchema,
+  intervention_catalog: z.array(interventionSchema),
+  pov_shifts: povShiftsSchema,
+});
+
+export type FrameThreadMetadata = z.infer<typeof frameThreadMetadataSchema>;
 
 // Output types
 export interface Phase1Output {
@@ -168,14 +169,16 @@ export interface ProcessingResult {
 }
 
 export async function processManuscript(manuscriptText: string, metadata: FrameThreadMetadata): Promise<ProcessingResult> {
+  const segments = getSegments(manuscriptText);
+
   // Phase 1: Timeline Synchronizer
   const phase1 = await processPhase1(manuscriptText, metadata);
 
   // Phase 2: POV-Shift Cartographer
-  const phase2 = await processPhase2(manuscriptText, metadata);
+  const phase2 = await processPhase2(segments, metadata);
 
   // Phase 3: Frame-Chapter Linkage Validator
-  const phase3 = await processPhase3(manuscriptText, metadata);
+  const phase3 = await processPhase3(segments, metadata);
 
   // Phase 4: Ticking-Clock Escalator
   const phase4 = await processPhase4(manuscriptText, metadata);
@@ -194,6 +197,10 @@ export async function processManuscript(manuscriptText: string, metadata: FrameT
     phase5,
     deliverables,
   };
+}
+
+function getSegments(text: string) {
+  return text.split(/(?:Chapter\s+\d+|##\s+.+)/gi).filter(s => s.trim().length > 10);
 }
 
 // Implement each phase
@@ -234,16 +241,17 @@ async function processPhase1(text: string, metadata: FrameThreadMetadata): Promi
   };
 }
 
-async function processPhase2(text: string, metadata: FrameThreadMetadata): Promise<Phase2Output> {
-  const segments = text.split(/(?:Chapter\s+\d+|##\s+.+)/gi).filter(s => s.trim().length > 10);
-  
+async function processPhase2(segments: string[], metadata: FrameThreadMetadata): Promise<Phase2Output> {
+  const markerRegex = /\*\*\*|---|#/;
+  const markerSplitRegex = /\*\*\*/g;
+
   const transitions = segments.map((segment, i) => {
     const isManchester = segment.toLowerCase().includes("manchester") || segment.toLowerCase().includes("present");
     return {
       chapter: i + 1,
       pov_type: (isManchester ? "Manchester Omniscient" : "Historical Limited") as "Historical Limited" | "Manchester Omniscient",
-      section_count: (segment.match(/※ ※ ※/g) || []).length + 1,
-      marker_exists: /※ ※ ※|---|#/.test(segment),
+      section_count: (segment.match(markerSplitRegex) || []).length + 1,
+      marker_exists: markerRegex.test(segment),
       marker_quality: "Clear" as const,
       smoothness_assessment: segment.length > 500 ? "Standard" : "Abrupt",
     };
@@ -264,9 +272,7 @@ async function processPhase2(text: string, metadata: FrameThreadMetadata): Promi
   };
 }
 
-async function processPhase3(text: string, metadata: FrameThreadMetadata): Promise<Phase3Output> {
-  const segments = text.split(/(?:Chapter\s+\d+|##\s+.+)/gi).filter(s => s.trim().length > 10);
-  
+async function processPhase3(segments: string[], metadata: FrameThreadMetadata): Promise<Phase3Output> {
   // Linkage based on metadata and text presence
   const linkages = metadata.intervention_catalog.map((i) => {
     const chapterIndex = i.chapter - 1;
@@ -395,7 +401,7 @@ function generateDeliverables(p1: Phase1Output, p2: Phase2Output, p3: Phase3Outp
             <tr style="border-bottom: 1px solid #f3f4f6;">
               <td style="padding: 10px;">${t.chapter}</td>
               <td style="padding: 10px;"><span style="background: ${t.pov_type.includes("Manchester") ? "#dcfce7" : "#dbeafe"}; padding: 2px 6px; border-radius: 4px;">${t.pov_type}</span></td>
-              <td style="padding: 10px;">${t.marker_exists ? "✅ Found" : "❌ Missing"}</td>
+              <td style="padding: 10px;">${t.marker_exists ? "OK - Found" : "Missing"}</td>
             </tr>
           `).join("")}
         </tbody>
@@ -408,8 +414,8 @@ function generateDeliverables(p1: Phase1Output, p2: Phase2Output, p3: Phase3Outp
 # Continuity Analysis Report
 
 ## 1. Timeline Synchronization
-**Frame Status:** ${p1.consistency_audit.dates_align ? "✅ Aligned" : "❌ Discrepancies Found"}
-**Knowledge Progression:** ${p1.consistency_audit.knowledge_progression_plausible ? "✅ Plausible" : "⚠️ Questionable"}
+**Frame Status:** ${p1.consistency_audit.dates_align ? "Aligned" : "Discrepancies Found"}
+**Knowledge Progression:** ${p1.consistency_audit.knowledge_progression_plausible ? "Plausible" : "Questionable"}
 
 ### Dynamics
 - Lilith Search Speed: ${p1.race_dynamics.lilith_search_speed}
