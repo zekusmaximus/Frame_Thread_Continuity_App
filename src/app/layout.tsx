@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Next.js Template",
-  description: "A minimal Next.js starter template",
+  title: "Frame-Thread Continuity Engine",
+  description: "Ensures the present-day Manchester frame narrative escalates logically alongside Silas's soul progression through historical lifetimes.",
 };
 
 export default function RootLayout({
